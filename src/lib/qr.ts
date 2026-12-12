@@ -34,6 +34,16 @@ export function destinoValido(destino: unknown): destino is string {
   }
 }
 
+// Lo que se puede poner como destino desde RH: https, sin espacios, de largo
+// razonable y que no regrese a /q/ de esta misma app (se quedaría dando vueltas).
+export function destinoPermitido(destino: unknown): destino is string {
+  if (!destinoValido(destino) || destino.length > 500 || /\s/.test(destino)) return false;
+  const u = new URL(destino);
+  const host = u.hostname.toLowerCase();
+  const estaApp = host === "pinturas-bfm.vercel.app" || (host.startsWith("pinturas-bfm") && host.endsWith(".vercel.app"));
+  return !(estaApp && /^\/q(\/|$)/i.test(u.pathname));
+}
+
 export function dispositivoDe(ua: string): "iphone" | "android" | "otro" {
   if (/iphone|ipad|ipod/i.test(ua)) return "iphone";
   if (/android/i.test(ua)) return "android";
