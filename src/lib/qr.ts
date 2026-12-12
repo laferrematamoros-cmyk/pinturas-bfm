@@ -60,3 +60,28 @@ export function esRobot(ua: string): boolean {
 export function telefonoValido(valor: string | undefined): valor is string {
   return !!valor && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valor);
 }
+
+// Lo mínimo de la base que usa anotarEscaneo (así se prueba con una base falsa).
+type ErrorBase = { code?: string; message: string };
+export type BaseQr = {
+  rpc: (nombre: string, datos: Record<string, unknown>) => PromiseLike<{ error: ErrorBase | null }>;
+  from: (tabla: string) => { insert: (fila: Record<string, unknown>) => PromiseLike<{ error: ErrorBase | null }> };
+};
+export type Escaneo = { codigo: string; telefono: string; dispositivo: "iphone" | "android" | "otro"; prueba: boolean };
+
+// PostgREST contesta PGRST202 cuando la función no existe (falta correr el SQL).
+const FALTA_FUNCION = "PGRST202";
+
+// El iPhone pide la página dos veces casi juntas; qr_anotar (20261212_qr_un_escaneo.sql)
+// junta las dos en un escaneo. Si esa función todavía no está en la base, se anota
+// como antes. Con cualquier otro error NO se reintenta: podría quedar doble.
+export async function anotarEscaneo(db: BaseQr, e: Escaneo): Promise<{ error: ErrorBase | null }> {
+  const { error } = await db.rpc("qr_anotar", {
+    p_codigo: e.codigo,
+    p_telefono: e.telefono,
+    p_dispositivo: e.dispositivo,
+    p_prueba: e.prueba,
+  });
+  if (error?.code !== FALTA_FUNCION) return { error: error ?? null };
+  return db.from("qr_escaneos").insert({ codigo: e.codigo, telefono: e.telefono, dispositivo: e.dispositivo, prueba: e.prueba });
+}

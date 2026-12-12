@@ -5,6 +5,7 @@ import {
   DESTINO_DESCONOCIDO,
   DESTINOS_DE_RESPALDO,
   DOS_ANIOS,
+  anotarEscaneo,
   codigoValido,
   destinoValido,
   dispositivoDe,
@@ -73,8 +74,9 @@ export async function GET(request: NextRequest, { params }: Contexto) {
   const telefono = telefonoValido(guardado) ? guardado : crypto.randomUUID();
   const prueba = request.nextUrl.searchParams.get("prueba") === "1";
 
+  // El iPhone pide la página dos veces casi juntas: anotarEscaneo cuenta una sola.
   after(async () => {
-    const { error } = await supabaseAdmin.from("qr_escaneos").insert({
+    const { error } = await anotarEscaneo(supabaseAdmin, {
       codigo,
       telefono,
       dispositivo: dispositivoDe(ua),
